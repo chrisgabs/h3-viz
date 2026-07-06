@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
 	import type { H3Cell } from '$lib/h3';
 
@@ -115,14 +116,27 @@
 		}
 	}
 
+	function isValidMapContainer(
+		container: HTMLDivElement | undefined
+	): container is HTMLDivElement {
+		return container instanceof HTMLElement && container.isConnected;
+	}
+
 	async function initializeMap(key: string) {
-		if (!mapContainer) return;
+		if (!isValidMapContainer(mapContainer)) return;
 
 		try {
 			loadError = null;
+			await tick();
+
+			if (!isValidMapContainer(mapContainer)) return;
+
 			setOptions({ key });
 			const { Map } = await importLibrary('maps');
 
+			if (!isValidMapContainer(mapContainer)) return;
+
+			clearPolygons();
 			map = new Map(mapContainer, {
 				center: { lat: centerLat, lng: centerLng },
 				zoom: 12,
@@ -143,6 +157,7 @@
 
 	$effect(() => {
 		const key = apiKey.trim();
+		const container = mapContainer;
 
 		if (!key) {
 			loadError = 'Enter your Google Maps API key to load the map.';
@@ -153,11 +168,13 @@
 			return;
 		}
 
+		if (!isValidMapContainer(container)) return;
+
 		if (key === initializedKey && map) return;
 
 		const timeout = setTimeout(() => {
 			void initializeMap(key);
-		}, 500);
+		}, 300);
 
 		return () => clearTimeout(timeout);
 	});
